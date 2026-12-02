@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copenhagen Burnout Inventory (CBI)</title>
+<style>
+:root{--ink:#1d2b30;--mut:#5b6b70;--bg:#f5f8f8;--card:#fff;--ac:#1f5f6b;--acl:#dcecee;--line:#cfdcde}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:680px;margin:0 auto;padding:20px 16px 60px}
+h1{font:600 28px/1.25 Georgia,"Times New Roman",serif;margin:8px 0 12px}
+h2{font:600 20px/1.3 Georgia,serif;margin:28px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+.mut{color:var(--mut);font-size:15px}
+.page{display:none}.page.on{display:block}
+button{font:inherit;cursor:pointer}
+.go{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:14px 22px;font-weight:600;width:100%;margin-top:10px}
+.go:disabled{background:#9db5b9;cursor:not-allowed}
+.go:focus-visible,.opt:focus-within{outline:3px solid #f0a500;outline-offset:2px}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:600;padding:0;margin-bottom:8px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{flex:1 1 90px;position:relative}
+.opt input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.opt span{display:block;text-align:center;border:1px solid var(--line);border-radius:8px;padding:10px 4px;font-size:15px;background:#fff}
+.opt input:checked+span{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+#bar{position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2;font-size:15px;color:var(--mut);border-bottom:1px solid var(--line)}
+.meter{height:10px;background:var(--acl);border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.meter i{display:block;height:100%;background:var(--ac)}
+.row{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+#err{color:#a3262a;font-size:15px;min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+
+<section class="page on" id="p1">
+  <h1>Copenhagen Burnout Inventory (CBI)</h1>
+  <p class="mut">A short questionnaire about tiredness and exhaustion. 19 questions, about 5 minutes.</p>
+  <div class="card">
+    <strong>Before you start</strong>
+    <ul>
+      <li>This is a class practice project. It is not a medical or psychological diagnosis.</li>
+      <li>Your answers are anonymous. This page does not ask for your name, student ID, email or phone number.</li>
+      <li>Only your answers, the time, and a random anonymous ID are saved.</li>
+      <li>Taking part is voluntary. Close this page at any time to stop.</li>
+      <li>Choose the answer that fits you best for each question.</li>
+    </ul>
+    <p class="mut">Scale: Kristensen, Borritz, Villadsen &amp; Christensen (2005), Copenhagen Burnout Inventory.</p>
+  </div>
+  <button class="go" id="start">I agree. Start the questions</button>
+</section>
+
+<section class="page" id="p2">
+  <div id="bar"><span id="count">0</span> of 19 answered</div>
+  <form id="form" onsubmit="return false"></form>
+  <div id="err" role="alert"></div>
+  <button class="go" id="send" disabled>Submit my answers</button>
+</section>
+
+<section class="page" id="p3">
+  <h1>Thank you</h1>
+  <p>Your answers were sent. Here are your scores.</p>
+  <div id="res"></div>
+  <div class="card">
+    <strong>How to read this</strong>
+    <p>Each score runs from 0 to 100. A higher score means more tiredness and exhaustion. Personal burnout is about your general physical and emotional exhaustion. Work burnout is about exhaustion linked to your work. Client burnout is about exhaustion linked to working with clients.</p>
+    <p class="mut">This is a practice result, not a diagnosis. If you are worried about how you feel, please talk to a doctor or counsellor.</p>
+  </div>
+</section>
+
+</main>
+<script>
+// Paste your Google Apps Script web app URL here (ends with /exec). It is a public address, not a secret.
+var ENDPOINT = "https://script.google.com/macros/s/AKfycbzoJy_nJXS6vvLPl_shlZo0Ajhn81nz2LrmkcvreQsoUL00jNY506hlfbkaViblOrS_hA/exec";
+
+var LABELS = [["Always",5],["Often",4],["Sometimes",3],["Seldom",2],["Never / almost never",1]];
+var ITEMS = [
+["PB1","How often do you feel tired?"],
+["PB2","How often are you physically exhausted?"],
+["PB3","How often are you emotionally exhausted?"],
+["PB4","How often do you think: \u201dI can\u2019t take it anymore\u201d?"],
+["PB5","How often do you feel worn out?"],
+["PB6","How often do you feel weak and susceptible to illness?"],
+["WB1","Is your work emotionally exhausting?"],
+["WB2","Do you feel burnt out because of your work?"],
+["WB3","Does your work frustrate you?"],
+["WB4","Do you feel worn out at the end of the working day?"],
+["WB5","Are you exhausted in the morning at the thought of another day at work?"],
+["WB6","Do you feel that every working hour is tiring for you?"],
+["WB7","Do you have enough energy for family and friends during leisure time?"],
+["CB1","Do you find it hard to work with clients?"],
+["CB2","Do you find it frustrating to work with clients?"],
+["CB3","Does it drain your energy to work with clients?"],
+["CB4","Do you feel that you give more than you get back when you work with clients?"],
+["CB5","Are you tired of working with clients?"],
+["CB6","Do you sometimes wonder how long you will be able to continue working with clients?"]
+];
+var REVERSED = [12];
+var SUB = {"Personal burnout":[0,1,2,3,4,5],"Work burnout":[6,7,8,9,10,11,12],"Client burnout":[13,14,15,16,17,18]};
+
+var form = document.getElementById("form"), send = document.getElementById("send");
+var answers = new Array(ITEMS.length).fill(null);
+
+ITEMS.forEach(function(it, i){
+  var card = document.createElement("div"); card.className = "card";
+  var fs = document.createElement("fieldset");
+  var lg = document.createElement("legend"); lg.textContent = (i+1) + ". " + it[1];
+  var box = document.createElement("div"); box.className = "opts";
+  LABELS.forEach(function(l){
+    var lab = document.createElement("label"); lab.className = "opt";
+    var inp = document.createElement("input"); inp.type = "radio"; inp.name = "q" + i; inp.value = l[1];
+    var sp = document.createElement("span"); sp.textContent = l[0];
+    inp.addEventListener("change", function(){ answers[i] = l[1]; update(); });
+    lab.appendChild(inp); lab.appendChild(sp); box.appendChild(lab);
+  });
+  fs.appendChild(lg); fs.appendChild(box); card.appendChild(fs); form.appendChild(card);
+});
+
+function update(){
+  var n = answers.filter(function(a){ return a !== null; }).length;
+  document.getElementById("count").textContent = n;
+  send.disabled = n < ITEMS.length;
+}
+function show(id){
+  document.querySelectorAll(".page").forEach(function(p){ p.classList.toggle("on", p.id === id); });
+  window.scrollTo(0, 0);
+}
+function itemScore(v, i){ return (REVERSED.indexOf(i) >= 0 ? 5 - v : v - 1) * 25; }
+function mean(a){ return Math.round(a.reduce(function(s,x){return s+x;},0) / a.length * 10) / 10; }
+
+document.getElementById("start").onclick = function(){ show("p2"); };
+
+send.onclick = function(){
+  if (answers.some(function(a){ return a === null; })) return;
+  send.disabled = true; send.textContent = "Sending...";
+  var done = function(){ showResult(); };
+  fetch(ENDPOINT, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body: JSON.stringify({answers: answers})})
+    .then(done)
+    .catch(function(){
+      document.getElementById("err").textContent = "Your answers could not be sent. Check your internet connection and tap Submit again.";
+      send.disabled = false; send.textContent = "Submit my answers";
+    });
+};
+
+function showResult(){
+  var sc = answers.map(itemScore), html = "";
+  Object.keys(SUB).forEach(function(name){
+    var m = mean(SUB[name].map(function(i){ return sc[i]; }));
+    html += '<div class="card"><div class="row"><span>' + name + '</span><span>' + m + ' / 100</span></div>' +
+            '<div class="meter"><i style="width:' + m + '%"></i></div></div>';
+  });
+  html += '<div class="card"><div class="row"><span>Overall (all 19 items)</span><span>' + mean(sc) + ' / 100</span></div>' +
+          '<div class="meter"><i style="width:' + mean(sc) + '%"></i></div></div>';
+  document.getElementById("res").innerHTML = html;
+  show("p3");
+}
+</script>
+</body>
+</html>
